@@ -35,3 +35,34 @@ export function downloadDuelLogJsonFile(log) {
   link.click();
   URL.revokeObjectURL(link.href);
 }
+
+// CSV export: one row per order (60 rows), for spreadsheets and notebooks.
+export function duelLogToCsv(log) {
+  const rows = [['leg', 'order', 'size', 'ceiling', 'cost', 'bot_a', 'bid_a', 'valid_a', 'seat_a',
+    'bot_b', 'bid_b', 'valid_b', 'seat_b', 'winner', 'winning_bid', 'profit', 'why'].join(',')];
+  for (const leg of log.legs) for (const e of leg.entries) {
+    rows.push([e.leg, e.index + 1, e.size, e.ceiling, e.cost,
+      log.bots.A.name, e.bids.A.bid ?? 'pass', e.bids.A.valid, e.bids.A.seat,
+      log.bots.B.name, e.bids.B.bid ?? 'pass', e.bids.B.valid, e.bids.B.seat,
+      e.winnerSide ? log.bots[e.winnerSide].name : 'nobody', e.winningBid ?? '', e.profit,
+      '"' + e.why.replace(/"/g, '""') + '"'].join(','));
+  }
+  return rows.join('\n') + '\n';
+}
+
+export function leaderboardToCsv(table, eloByBotId) {
+  const rows = [['rank', 'bot', 'played', 'wins', 'draws', 'losses', 'league_points', 'average_score', 'score_for', 'score_against', 'elo'].join(',')];
+  table.forEach((row, i) => rows.push([i + 1, row.bot.name, row.played, row.wins, row.draws, row.losses,
+    row.leaguePoints, row.averageScore.toFixed(2), row.scoreFor, row.scoreAgainst,
+    eloByBotId ? Math.round(eloByBotId[row.bot.id]) : ''].join(',')));
+  return rows.join('\n') + '\n';
+}
+
+export function downloadTextFile(filename, text, type) {
+  const blob = new Blob([text], { type: type || 'text/plain' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}

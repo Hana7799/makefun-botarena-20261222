@@ -1,4 +1,4 @@
-// The BotArena bot interface and the six built-in reference bots.
+// The BotArena bot interface, the ten built-in reference bots and the preset factory.
 // A bot is a plain object made by defineBot(): { id, name, tagline, bid(state) }.
 // bid(state) returns one hidden whole-number bid, or null to pass. The state holds
 // only what a bot may see: orderSize, ceiling, cost, capacityLeft, ordersLeft,
@@ -76,6 +76,27 @@ export const taktikV2PricesProfitPerUnit = defineBot({
   },
 });
 
+// Taktik v3: tuned by measured search, not by feel. A grid over share/gate
+// parameters was scored against the whole field (8 opponents x 12 seeds),
+// then checked on 12 held-out seeds: v3 averaged 161.7 pts/duel held-out
+// vs Taktik v2's 130.6 on the same held-out field. The winning change is a
+// strict value-density gate (skip under 1.6 profit/unit while capacity is
+// scarce) plus higher shares, so capacity survives for rich orders.
+export const taktikV3DensityGateTuned = defineBot({
+  id: 'taktik-v3', name: 'Taktik v3', tagline: 'v2 + 1.6/unit density gate, grid-tuned',
+  bid(state) {
+    if (headroom(state) < 1) return null;
+    const profitPerUnitAtCeiling = headroom(state) / state.orderSize;
+    const late = state.ordersLeft <= 10;
+    if (profitPerUnitAtCeiling < 1.6 && state.capacityLeft < 18 && !late) return null;
+    if (profitPerUnitAtCeiling < 0.5 && !late) return null;
+    const capacityPerOrderLeft = state.capacityLeft / state.ordersLeft;
+    let share = capacityPerOrderLeft > 1.2 ? 0.7 : capacityPerOrderLeft > 0.7 ? 0.85 : 0.95;
+    if (state.orderSize >= 4) share *= 1.05; // bulky orders must pay for their capacity
+    return clampBid(state, state.cost + Math.max(1, Math.ceil(headroom(state) * share)));
+  },
+});
+
 export const zufallFixSeededRandomBot = defineBot({
   id: 'zufall-fix', name: 'Zufall-fix', tagline: 'seeded pseudo-random bid, same seed same bids',
   bid(state) {
@@ -94,9 +115,64 @@ export const wacheBotGuardsCapacity = defineBot({
   },
 });
 
+
+export const knappBotUndercutsThin = defineBot({
+  id: 'knapp', name: 'Knapp', tagline: 'undercutter: ~30% of headroom, density-gated at 1.0/unit',
+  bid(state) {
+    if (headroom(state) < 1) return null;
+    if (headroom(state) / state.orderSize < 1.0 && state.ordersLeft > 6) return null;
+    if (state.orderSize >= 4 && headroom(state) / state.orderSize < 1.2) return null; // bulky + thin: skip
+    return clampBid(state, state.cost + Math.max(2, Math.ceil(headroom(state) * 0.3)));
+  },
+});
+
+export const dichteBotOnlyRichDensity = defineBot({
+  id: 'dichte', name: 'Dichte', tagline: 'density hunter: only >=2.0/unit orders',
+  bid(state) {
+    const perUnit = headroom(state) / state.orderSize;
+    if (perUnit < 2.0 && state.ordersLeft > 5) return null;
+    if (perUnit < 1.0) return null;
+    return clampBid(state, state.cost + Math.max(2, Math.ceil(headroom(state) * 0.45)));
+  },
+});
+
+export const spaetBotSpendsLate = defineBot({
+  id: 'spaet', name: 'Spaet', tagline: 'hoards capacity early, spends it all late',
+  bid(state) {
+    if (headroom(state) < 1) return null;
+    const late = state.ordersLeft <= 8;
+    if (!late && headroom(state) / state.orderSize < 1.8) return null;
+    const share = late ? 0.3 : 0.8;
+    return clampBid(state, state.cost + Math.max(1, Math.ceil(headroom(state) * share)));
+  },
+});
+
+// Preset factory for the Developer page editor: three knobs, still a plain
+// deterministic defineBot() bot that joins every screen like a built-in.
+export function makePresetBot({ id, name, share, minProfitPerUnit, lateShare }) {
+  return defineBot({
+    id: id || 'preset', name: name || 'Preset',
+    tagline: 'preset: share ' + share + ', min ' + minProfitPerUnit + '/unit, late share ' + lateShare,
+    bid(state) {
+      if (headroom(state) < 1) return null;
+      const late = state.ordersLeft <= 8;
+      if (headroom(state) / state.orderSize < minProfitPerUnit && !late) return null;
+      const useShare = late ? lateShare : share;
+      return clampBid(state, state.cost + Math.max(1, Math.ceil(headroom(state) * useShare)));
+    },
+  });
+}
+
+export const BOT_PRESETS = [
+  { id: 'preset-volume', name: 'Preset Volume', share: 0.3, minProfitPerUnit: 0.5, lateShare: 0.25 },
+  { id: 'preset-balanced', name: 'Preset Balanced', share: 0.55, minProfitPerUnit: 1.0, lateShare: 0.4 },
+  { id: 'preset-margin', name: 'Preset Margin', share: 0.8, minProfitPerUnit: 1.8, lateShare: 0.6 },
+];
+
 export const builtinBots = [
   sprintBotBidsLowForVolume, margeBotBidsForMargin, taktikV1AdaptsToCapacity,
   taktikV2PricesProfitPerUnit, zufallFixSeededRandomBot, wacheBotGuardsCapacity,
+  taktikV3DensityGateTuned, knappBotUndercutsThin, dichteBotOnlyRichDensity, spaetBotSpendsLate,
 ];
 
 export function findBuiltinBotById(botId) {

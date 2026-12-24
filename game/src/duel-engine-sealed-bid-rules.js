@@ -75,6 +75,15 @@ function visibleStateForBot(seed, leg, order, seat, capacityLeft, botId) {
 }
 
 export function runSealedBidDuel(botA, botB, seed) {
+  return runSealedBidDuelWithBidOverrides(botA, botB, seed, []);
+}
+
+// Same duel, except listed bids are forced ({leg, index, side, bid}; bid null
+// forces a pass). The what-if simulator uses this: one changed bid, then the
+// bots play on with the capacity that change leaves them, so effects cascade.
+// With no overrides the log (and its hash) is exactly the plain duel's.
+export function runSealedBidDuelWithBidOverrides(botA, botB, seed, overrides) {
+  const overrideByKey = new Map((overrides || []).map((o) => [o.leg + ':' + o.index + ':' + o.side, o.bid]));
   const orders = generateOrderSequenceFromSeed(seed);
   const sides = { A: botA, B: botB };
   const totals = { A: 0, B: 0 };
@@ -86,8 +95,12 @@ export function runSealedBidDuel(botA, botB, seed) {
     const legScore = { A: 0, B: 0 };
     const entries = [];
     for (const order of orders) {
-      const bid1 = sides[seat1Side].bid(visibleStateForBot(seed, leg, order, 1, capacity[seat1Side], sides[seat1Side].id));
-      const bid2 = sides[seat2Side].bid(visibleStateForBot(seed, leg, order, 2, capacity[seat2Side], sides[seat2Side].id));
+      const key1 = leg + ':' + order.index + ':' + seat1Side;
+      const key2 = leg + ':' + order.index + ':' + seat2Side;
+      const bid1 = overrideByKey.has(key1) ? overrideByKey.get(key1)
+        : sides[seat1Side].bid(visibleStateForBot(seed, leg, order, 1, capacity[seat1Side], sides[seat1Side].id));
+      const bid2 = overrideByKey.has(key2) ? overrideByKey.get(key2)
+        : sides[seat2Side].bid(visibleStateForBot(seed, leg, order, 2, capacity[seat2Side], sides[seat2Side].id));
       const r = resolveSealedBidsForOrder(order, bid1, bid2, capacity[seat1Side], capacity[seat2Side]);
       const winnerSide = r.winnerSeat === 1 ? seat1Side : r.winnerSeat === 2 ? seat2Side : null;
       if (winnerSide) { capacity[winnerSide] -= order.size; legScore[winnerSide] += r.profit; totals[winnerSide] += r.profit; }
@@ -111,6 +124,7 @@ export function runSealedBidDuel(botA, botB, seed) {
     rules: { ...DUEL_RULES }, orders, legs, totals,
     winnerSide: totals.A > totals.B ? 'A' : totals.B > totals.A ? 'B' : null, // equal totals: draw
   };
+  if (overrideByKey.size) log.whatIf = { overrides: [...overrides] };
   log.hash = hashDuelLog(log);
   return log;
 }

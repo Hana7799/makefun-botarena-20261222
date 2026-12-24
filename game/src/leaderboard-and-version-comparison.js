@@ -3,6 +3,7 @@
 // so each pairing below is a full duel: 30 orders, twice, seats swapped.
 
 import { runSealedBidDuel } from './duel-engine-sealed-bid-rules.js';
+import { auditDuelRegret } from './regret-audit-what-if-and-analytics.js';
 
 export function runRoundRobinLeaderboard(bots, seeds) {
   const rows = new Map(bots.map((bot) => [bot.id, {
@@ -40,7 +41,7 @@ function outcomeForVersionBot(entry) {
 export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, seeds) {
   const perOpponent = [];
   const changedOrders = [];
-  let totalX = 0, totalY = 0, duelsX = 0, duelsY = 0;
+  let totalX = 0, totalY = 0, duelsX = 0, duelsY = 0, regretX = 0, regretY = 0;
   for (const opponent of opponents) {
     let scoreX = 0, scoreY = 0, oppScoreX = 0, oppScoreY = 0, winsX = 0, winsY = 0;
     for (const seed of seeds) {
@@ -48,6 +49,8 @@ export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, see
       const logY = runSealedBidDuel(versionY, opponent, seed);
       scoreX += logX.totals.A; oppScoreX += logX.totals.B;
       scoreY += logY.totals.A; oppScoreY += logY.totals.B;
+      regretX += auditDuelRegret(logX).sides.A.totalRegret;
+      regretY += auditDuelRegret(logY).sides.A.totalRegret;
       if (logX.winnerSide === 'A') winsX++;
       if (logY.winnerSide === 'A') winsY++;
       for (let leg = 0; leg < 2; leg++) {
@@ -69,5 +72,5 @@ export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, see
     totalX += scoreX; totalY += scoreY; duelsX += seeds.length; duelsY += seeds.length;
   }
   changedOrders.sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing));
-  return { versionX, versionY, opponents, seeds: [...seeds], perOpponent, totalX, totalY, diff: totalY - totalX, duels: duelsX, changedOrders };
+  return { versionX, versionY, opponents, seeds: [...seeds], perOpponent, totalX, totalY, diff: totalY - totalX, duels: duelsX, changedOrders, regretX, regretY, regretDiff: regretY - regretX };
 }
