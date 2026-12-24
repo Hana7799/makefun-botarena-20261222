@@ -1,9 +1,10 @@
 // BotArena (Node 22, standard library only): a replayable sealed-bid duel arena for
 // autonomous bots. The app is this directory's game/ folder, plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library and no network
-// request): six deterministic bots duel over 30 delivery orders played twice with seats
-// swapped, with a live arena, seed replay with a duel-log hash, a round-robin leaderboard,
-// a same-seed version comparison and a developer page with JSON log export/import.
+// request): ten deterministic bots duel over 30 delivery orders played twice with seats
+// swapped, with a live arena, seed replay with a duel-log hash, a regret audit and what-if
+// bid simulator, a 225-duel round-robin leaderboard with matrix/Elo/score race/Swiss, a
+// same-seed version comparison and a developer page with preset editor and JSON/CSV logs.
 // This program hands it in: it copies game/ and screenshots/ from beside this file to
 // /output and writes /output/dossier.json, the summary the judge reads, with the vendored
 // make.fun library.
