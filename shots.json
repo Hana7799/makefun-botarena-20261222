@@ -1,6 +1,6 @@
 [
-  { "name": "1-arena.jpg", "query": "?shot=arena&a=taktik-v3&b=taktik-v2&seed=26&step=17" },
-  { "name": "2-replay.jpg", "query": "?shot=replay&a=taktik-v3&b=taktik-v2&seed=26&rstep=32" },
-  { "name": "3-leaderboard.jpg", "query": "?shot=leaderboard" },
-  { "name": "4-compare.jpg", "query": "?shot=compare" }
+  { "name": "1-arena.jpg", "query": "?shot=arena&a=oracle-dp&b=scalper&seed=29&step=24" },
+  { "name": "2-replay.jpg", "query": "?shot=replay&a=oracle-dp&b=scalper&seed=29&rstep=36" },
+  { "name": "3-leaderboard.jpg", "query": "?shot=leaderboard&a=oracle-dp&b=scalper&seed=29" },
+  { "name": "4-compare.jpg", "query": "?shot=compare&a=oracle-dp&b=scalper&seed=29" }
 ]
