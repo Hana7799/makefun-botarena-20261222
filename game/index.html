@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BotArena — sealed-bid duel arena: 10 bots, regret audit, what-if simulator</title>
+<title>BotArena — sealed-bid duel arena: 12 bots, Oracle DP, Scalper shadow price, SHA-256 replay</title>
 <style>
   :root{--bg:#0a0f1e;--panel:#121a30;--panel2:#182238;--line:#26345c;--ink:#eef2ff;--mut:#9fb0d8;
     --a:#22d3ee;--b:#fbbf24;--good:#34d399;--bad:#f87171;--vio:#a78bfa}
@@ -122,6 +122,49 @@
   .bar{height:17px;background:#1b2747;border-radius:6px;overflow:hidden}
   .bar>div{height:100%;background:linear-gradient(90deg,var(--a),var(--good))}
   @media(max-width:900px){.lbgrid{grid-template-columns:1fr}.densitylegend{margin-left:0}}
+  .telecard{margin-top:9px;padding:8px 15px 7px} .telecard h3{margin-bottom:4px}
+  .telegrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .telelabel{font-size:12.5px;font-weight:900;color:var(--mut);letter-spacing:.4px;white-space:nowrap}
+  .spark{width:100%;height:46px;background:#0d1528;border:1px solid var(--line);border-radius:9px}
+  .mono2{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700}
+  .shabox{flex-basis:100%} .shabox small{display:block;font-size:13px;letter-spacing:3px;color:var(--vio);font-weight:900}
+  .shabox .mono2{font-size:20px;letter-spacing:.5px;word-break:break-all}
+  .lower3{grid-template-columns:1.35fr 1fr 1.15fr}
+  .tribunal{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .profilecard{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:13px;padding:7px 11px}
+  .profilecard.champion{outline:2px solid var(--good)}
+  .profilename{font-size:16.5px;font-weight:900} .profilename span{color:var(--mut);font-size:13px}
+  .profilestyle{color:var(--mut);font-size:12.5px;line-height:1.3;min-height:32px}
+  .profilerecord{font-size:13.5px;font-weight:700} .profilematch{font-size:12.5px;color:var(--mut)}
+  @media(max-width:900px){.telegrid,.tribunal,.lower3{grid-template-columns:1fr}}
+  /* v3 compact pass: telemetry, tribunal and turning points fit the frame */
+  .logo{font-size:30px} nav{margin:6px 0 7px} nav button,.btn{padding:6px 12px}
+  .card{padding:9px 13px} .botname{font-size:24px} .score{font-size:36px;margin:4px 0 1px}
+  .orderbig{font-size:24px} .bid .amt{font-size:26px} .pip{height:12px}
+  h2{font-size:21px} h3{font-size:16.5px;margin:2px 0 5px}
+  table.compact{font-size:14px} table.compact td{padding:2px 7px} table.compact th{padding:3px 7px}
+  table.matrix{font-size:11.5px} table.matrix th,table.matrix td{padding:2px 3px}
+  .race{height:62px} .bigseed{font-size:36px} .banner{padding:7px 16px;margin-bottom:7px}
+  .controls{margin-bottom:6px} .spark{height:40px}
+  .tribunal{grid-template-columns:repeat(6,1fr);gap:7px}
+  .profilecard{padding:6px 8px} .profilename{font-size:14.5px} .profilename span{font-size:11.5px}
+  .profilestyle{font-size:11px;min-height:27px} .profilerecord{font-size:12px} .profilematch{font-size:11px}
+  .screen-leaderboard h2{margin:0 0 3px} .screen-leaderboard .rules{font-size:14.5px;line-height:1.35}
+  .screen-leaderboard table.compact{font-size:13.5px} .screen-leaderboard table.compact td{padding:1px 7px}
+  .screen-leaderboard table.matrix{font-size:11px} .screen-leaderboard table.matrix th,.screen-leaderboard table.matrix td{padding:1px 3px}
+  .screen-leaderboard .race{height:44px} .screen-leaderboard .densitylegend{margin:3px 0 0;font-size:12px;gap:10px;flex-wrap:nowrap;white-space:nowrap}
+  .screen-leaderboard .lbgrid{gap:10px} .screen-leaderboard .card{padding:7px 11px}
+  .screen-leaderboard .profilestyle{min-height:22px;line-height:1.2}
+  .screen-leaderboard .profilecard{padding:5px 7px}
+  .screen-leaderboard .tag{display:none} .screen-leaderboard nav{margin:4px 0 5px}
+  .screen-leaderboard table.compact td{padding:0 7px} .screen-leaderboard .medal{font-size:15px}
+  .screen-leaderboard table.matrix th,.screen-leaderboard table.matrix td{padding:0 3px}
+  .screen-leaderboard .race{height:36px}
+  .screen-leaderboard .profilename{font-size:13.5px} .screen-leaderboard .profilerecord{font-size:11.5px}
+  .screen-leaderboard .profilematch{font-size:10.5px}
+  .screen-compare .score{font-size:32px} .screen-compare .diffbig{font-size:34px}
+  .screen-compare table.compact td{padding:1px 7px} .screen-compare .lower{margin-top:7px}
+  .screen-compare .foot{margin-top:7px;padding:7px 14px}
 
 </style>
 </head>
