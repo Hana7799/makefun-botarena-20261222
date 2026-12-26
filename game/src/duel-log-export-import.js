@@ -2,6 +2,7 @@
 // re-running the same seed with the same two bots must reproduce the same hash.
 
 import { hashDuelLog, runSealedBidDuel } from './duel-engine-sealed-bid-rules.js';
+import { duelLogSha256 } from './telemetry-turning-point-sha256-replay.js';
 
 export function exportDuelLogAsJson(log) {
   return JSON.stringify(log, null, 2);
@@ -16,7 +17,7 @@ export function importDuelLogFromJson(jsonText) {
     if (!Array.isArray(leg.entries) || leg.entries.length !== 30) throw new Error('each leg must hold 30 orders');
   }
   const recomputedHash = hashDuelLog(log);
-  return { log, recomputedHash, hashMatches: recomputedHash === log.hash };
+  return { log, recomputedHash, hashMatches: recomputedHash === log.hash, sha256: duelLogSha256(log) };
 }
 
 export function verifyDuelLogDeterminism(log, botA, botB) {

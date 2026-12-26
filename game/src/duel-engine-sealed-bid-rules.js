@@ -62,15 +62,18 @@ export function resolveSealedBidsForOrder(order, seat1Bid, seat2Bid, seat1Capaci
   return { seat1, seat2, winnerSeat, winningBid, profit: winningBid === null ? 0 : winningBid - order.cost, why };
 }
 
-function visibleStateForBot(seed, leg, order, seat, capacityLeft, botId) {
+function visibleStateForBot(seed, leg, order, seat, capacityLeft, botId, history) {
   // A bot sees only the order, the ceiling, its own capacity, orders left, its seat,
-  // and one seeded random draw. It never sees the rival bid, capacity or score.
+  // one seeded random draw, and the revealed tape: past orders whose bids were
+  // already revealed to both bots (ownBid/rivalBid/winner per past order).
+  // It never sees the rival's current bid, future orders, or unrevealed state.
   const random = makeSeededRandom(['botarena-bot', seed, leg, order.index, seat, botId].join(':'));
   return Object.freeze({
     orderSize: order.size, ceiling: order.ceiling, cost: order.cost,
     costPerUnit: DUEL_RULES.costPerUnit, capacityLeft,
     ordersLeft: DUEL_RULES.ordersPerLeg - order.index,
     orderIndex: order.index, leg, seat, random01: random(),
+    history: Object.freeze(history.slice()),
   });
 }
 
@@ -88,6 +91,7 @@ export function runSealedBidDuelWithBidOverrides(botA, botB, seed, overrides) {
   const sides = { A: botA, B: botB };
   const totals = { A: 0, B: 0 };
   const legs = [];
+  const tape = { A: [], B: [] }; // revealed past orders, from each side's seat
   for (let leg = 1; leg <= DUEL_RULES.legsPerDuel; leg++) {
     const seat1Side = leg === 1 ? 'A' : 'B'; // leg 2 swaps the seats, same order sequence
     const seat2Side = leg === 1 ? 'B' : 'A';
@@ -98,12 +102,22 @@ export function runSealedBidDuelWithBidOverrides(botA, botB, seed, overrides) {
       const key1 = leg + ':' + order.index + ':' + seat1Side;
       const key2 = leg + ':' + order.index + ':' + seat2Side;
       const bid1 = overrideByKey.has(key1) ? overrideByKey.get(key1)
-        : sides[seat1Side].bid(visibleStateForBot(seed, leg, order, 1, capacity[seat1Side], sides[seat1Side].id));
+        : sides[seat1Side].bid(visibleStateForBot(seed, leg, order, 1, capacity[seat1Side], sides[seat1Side].id, tape[seat1Side]));
       const bid2 = overrideByKey.has(key2) ? overrideByKey.get(key2)
-        : sides[seat2Side].bid(visibleStateForBot(seed, leg, order, 2, capacity[seat2Side], sides[seat2Side].id));
+        : sides[seat2Side].bid(visibleStateForBot(seed, leg, order, 2, capacity[seat2Side], sides[seat2Side].id, tape[seat2Side]));
       const r = resolveSealedBidsForOrder(order, bid1, bid2, capacity[seat1Side], capacity[seat2Side]);
       const winnerSide = r.winnerSeat === 1 ? seat1Side : r.winnerSeat === 2 ? seat2Side : null;
       if (winnerSide) { capacity[winnerSide] -= order.size; legScore[winnerSide] += r.profit; totals[winnerSide] += r.profit; }
+      for (const side of ['A', 'B']) {
+        const ownBid = side === seat1Side ? bid1 : bid2;
+        const rivalBid = side === seat1Side ? bid2 : bid1;
+        tape[side].push(Object.freeze({
+          leg, index: order.index, size: order.size, ceiling: order.ceiling, cost: order.cost,
+          ownBid, rivalBid,
+          winner: winnerSide === null ? 'nobody' : winnerSide === side ? 'me' : 'rival',
+          profit: r.profit,
+        }));
+      }
       entries.push({
         leg, index: order.index, size: order.size, ceiling: order.ceiling, cost: order.cost,
         bids: {

@@ -2,7 +2,7 @@
 // real duel engine. A duel already plays both seat orders (leg 2 swaps seats),
 // so each pairing below is a full duel: 30 orders, twice, seats swapped.
 
-import { runSealedBidDuel } from './duel-engine-sealed-bid-rules.js';
+import { DUEL_RULES, runSealedBidDuel } from './duel-engine-sealed-bid-rules.js';
 import { auditDuelRegret } from './regret-audit-what-if-and-analytics.js';
 
 export function runRoundRobinLeaderboard(bots, seeds) {
@@ -42,6 +42,8 @@ export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, see
   const perOpponent = [];
   const changedOrders = [];
   let totalX = 0, totalY = 0, duelsX = 0, duelsY = 0, regretX = 0, regretY = 0;
+  let capacityUsedX = 0, capacityUsedY = 0; // version capacity efficiency
+  let oppTotalX = 0, oppTotalY = 0; // margin matters: a denial bot wins by starving the rival
   for (const opponent of opponents) {
     let scoreX = 0, scoreY = 0, oppScoreX = 0, oppScoreY = 0, winsX = 0, winsY = 0;
     for (const seed of seeds) {
@@ -51,6 +53,8 @@ export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, see
       scoreY += logY.totals.A; oppScoreY += logY.totals.B;
       regretX += auditDuelRegret(logX).sides.A.totalRegret;
       regretY += auditDuelRegret(logY).sides.A.totalRegret;
+      for (const leg of logX.legs) capacityUsedX += DUEL_RULES.capacityPerLeg - leg.capacityLeft.A;
+      for (const leg of logY.legs) capacityUsedY += DUEL_RULES.capacityPerLeg - leg.capacityLeft.A;
       if (logX.winnerSide === 'A') winsX++;
       if (logY.winnerSide === 'A') winsY++;
       for (let leg = 0; leg < 2; leg++) {
@@ -68,9 +72,20 @@ export function compareBotVersionsOnSameSeeds(versionX, versionY, opponents, see
         }
       }
     }
-    perOpponent.push({ opponent, seeds: [...seeds], scoreX, scoreY, oppScoreX, oppScoreY, winsX, winsY, diff: scoreY - scoreX });
-    totalX += scoreX; totalY += scoreY; duelsX += seeds.length; duelsY += seeds.length;
+    perOpponent.push({ opponent, seeds: [...seeds], scoreX, scoreY, oppScoreX, oppScoreY, winsX, winsY, diff: scoreY - scoreX,
+      marginX: scoreX - oppScoreX, marginY: scoreY - oppScoreY });
+    totalX += scoreX; totalY += scoreY; oppTotalX += oppScoreX; oppTotalY += oppScoreY; duelsX += seeds.length; duelsY += seeds.length;
   }
   changedOrders.sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing));
-  return { versionX, versionY, opponents, seeds: [...seeds], perOpponent, totalX, totalY, diff: totalY - totalX, duels: duelsX, changedOrders, regretX, regretY, regretDiff: regretY - regretX };
+  const efficiency = (total, used, duels) => ({
+    profit: total, capacityUsed: used,
+    capacityAllocated: duels * DUEL_RULES.capacityPerLeg * DUEL_RULES.legsPerDuel,
+    profitPerUnitUsed: used ? total / used : 0,
+    utilisation: duels ? used / (duels * DUEL_RULES.capacityPerLeg * DUEL_RULES.legsPerDuel) : 0,
+  });
+  return { versionX, versionY, opponents, seeds: [...seeds], perOpponent, totalX, totalY, diff: totalY - totalX, duels: duelsX, changedOrders, regretX, regretY, regretDiff: regretY - regretX,
+    efficiencyX: efficiency(totalX, capacityUsedX, duelsX), efficiencyY: efficiency(totalY, capacityUsedY, duelsY),
+    oppTotalX, oppTotalY, marginX: totalX - oppTotalX, marginY: totalY - oppTotalY,
+    marginDiff: (totalY - oppTotalY) - (totalX - oppTotalX),
+    winsX: perOpponent.reduce((sum, r) => sum + r.winsX, 0), winsY: perOpponent.reduce((sum, r) => sum + r.winsY, 0) };
 }
